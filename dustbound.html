@@ -26,13 +26,13 @@ div{position:absolute;text-shadow:0 1px 3px #000}#hud{top:12px;left:14px}#spd{fo
 #tabs,#presets,.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.tab p{margin:6px 0;line-height:1.45}.tab a{color:#ff8a55}
 #lcd{background:#14171c;border-radius:12px;padding:14px 18px;margin-bottom:12px}#freq{font:700 44px 'Courier New',monospace;color:#ff5e1a}#dial,#vol{accent-color:#ff5e1a}#dial{width:100%;margin-bottom:12px}#menu{justify-content:flex-start;background:linear-gradient(90deg,#000e 0 34%,#0000 75%)}#box{width:min(760px,96vw);background:none;border:0;display:flex;gap:18px;align-items:flex-start}
 #menu #tabs{display:flex;flex-direction:column;width:190px}#menu #tabs button{font:italic 900 22px Impact,Anton,sans-serif;text-transform:uppercase;text-align:left;transform:skewX(-10deg);border:0;border-left:6px solid #ff5e1a;border-radius:2px;background:#000b;padding:11px 16px}#menu #tabs button:hover,#menu #tabs button.on{background:#ff5e1a;color:#000}
-#menu .tab{flex:1;background:#111419e6;border-top:4px solid #ff5e1a;padding:16px;max-height:84vh;overflow:auto}#vlist button{flex:1 0 40%}#box{width:min(540px,56vw)!important;margin-left:12px}#menu #tabs{width:150px!important}#menu #tabs button{font-size:18px!important}#load #h1x{}.showcase #load h1,#load h1{top:6vh;bottom:auto;left:auto;right:4vw;font-style:italic;font-size:min(9vw,104px);color:#fff}
+#menu .tab{flex:1;background:#111419e6;border-top:4px solid #ff5e1a;padding:16px;max-height:84vh;overflow:auto}#vlist button{flex:1 0 40%}#menu .pad{outline:3px solid #fbbf24;outline-offset:2px}#box{width:min(540px,56vw)!important;margin-left:12px}#menu #tabs{width:150px!important}#menu #tabs button{font-size:18px!important}#load #h1x{}.showcase #load h1,#load h1{top:6vh;bottom:auto;left:auto;right:4vw;font-style:italic;font-size:min(9vw,104px);color:#fff}
 #load h2,.showcase #load h2{top:3vh;bottom:auto;left:auto;right:4vw;font-size:15px}#tip,.showcase #tip{bottom:6.5vh}#load #track{bottom:2.5vh;right:5vw}.showcase #go{bottom:auto;top:66%;right:4vw}</style>
 <canvas id="gauge" width="380" height="300"></canvas><button id="menubtn">☰ Menu (Esc)</button><div id="chip"></div>
 <div id="menu"><div id="box"><div id="tabs"><button id="resume">▶ Resume</button><button data-t="tv">Vehicles</button><button data-t="tm">Maps</button><button data-t="tc">Controls</button><button data-t="tr">Radio</button><button data-t="ts">Settings</button><button data-t="tl">Licences</button></div>
 <div class="tab" id="tv" hidden><p id="vinfo"></p><div id="vlist" class="row"></div><div class="row"><label>Paint <input type="color" id="cp"></label><label>Trim <input type="color" id="ca"></label><label>Rims <input type="color" id="cr"></label><button id="stock">Stock paint</button></div><p>Drag the empty space to spin it yourself. Trim is the Trophy Truck’s accent and the rider’s shirt.</p></div>
 <div class="tab" id="tm" hidden><div class="row"><button class="on">Ironhide MX Park</button></div><p>More maps coming.</p></div>
-<div class="tab" id="tc" hidden><p><b>Controller:</b> left stick steers the machine · right stick moves the rider · RT throttle · LT brake · LB clutch · RB trick · A handbrake · B reset · Y camera · Start menu</p>
+<div class="tab" id="tc" hidden><p><b>Controller:</b> left stick steers the machine · right stick moves the rider · RT throttle · LT brake · LB clutch · RB trick · A handbrake · B reset · Y camera · Start menu</p><p><b>In menus:</b> D-pad or left stick moves · A selects (on a colour, A changes it) · B or Start closes</p>
 <p><b>Keyboard:</b> A/D steer · arrows move the rider · W throttle · S brake · Shift clutch · F trick · Space handbrake · R reset · C camera · V first person</p>
 <p><b>Preload:</b> rider down, then flick up at the lip. <b>Clutch:</b> tap or hold and release on the gas; too often overheats it.</p>
 <p><b>Corners:</b> lean the rider into the turn for more grip. <b>Wheelie:</b> hold rider back on the gas.</p>
@@ -318,8 +318,30 @@ look.yaw=Math.atan2(Math.sin(look.yaw),Math.cos(look.yaw))};
 
 // engine sound, synthesised
 const PADKEYS={0:'Space',1:'KeyR',3:'KeyC',4:'ShiftLeft',5:'KeyF',8:'KeyM',9:'Start',15:'KeyN'};
+// controller menu: D-pad or left stick moves, A selects, B or Start closes
+let padSel=null,padWait=0;const padWas={},SWATCH=['#e8541a','#1464d8','#d61f26','#19a34a','#f2c200','#e8e8e8','#20242b','#7b2ff7'];
+function padMenu(g,dt){const B=i=>!!(g&&g.buttons[i]&&g.buttons[i].pressed),ax=i=>g?g.axes[i]||0:0;
+PAD.lx=PAD.ly=PAD.rx=PAD.ry=PAD.gas=PAD.brake=0;
+const hit=i=>{const on=B(i),edge=on&&!(i in PADKEYS?PAD.held[i]:padWas[i]);if(i in PADKEYS)PAD.held[i]=on;else padWas[i]=on;return edge};
+for(const i in PADKEYS)if(+i>1&&+i!==9)PAD.held[i]=B(+i);
+const ok=hit(0),back=hit(1),start=hit(9);
+if(back||start){if(padSel)padSel.classList.remove('pad');padSel=null;menu(false);return}
+const items=[...document.querySelectorAll('#menu button,#menu input')].filter(e=>e.getClientRects().length);
+if(!items.includes(padSel)){if(padSel)padSel.classList.remove('pad');padSel=items[0];if(padSel)padSel.classList.add('pad')}
+if(!padSel)return;
+const dx=B(15)||ax(0)>.5?1:B(14)||ax(0)<-.5?-1:0,dy=B(13)||ax(1)>.5?1:B(12)||ax(1)<-.5?-1:0;
+padWait-=dt;if(!dx&&!dy)padWait=0;
+else if(padWait<=0){padWait=.22;
+if(dx&&padSel.type==='range'){dx>0?padSel.stepUp(padSel.id==='dial'?10:5):padSel.stepDown(padSel.id==='dial'?10:5);padSel.dispatchEvent(new Event('input'));padSel.dispatchEvent(new Event('change'))}
+else{const mid=e=>{const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]},p=mid(padSel);let best=null,score=1e9;
+for(const e of items){if(e===padSel)continue;const q=mid(e),along=(q[0]-p[0])*dx+(q[1]-p[1])*dy,off=Math.abs((q[0]-p[0])*dy)+Math.abs((q[1]-p[1])*dx);
+if(along>4&&along+off*2.5<score){score=along+off*2.5;best=e}}
+if(best){padSel.classList.remove('pad');padSel=best;best.classList.add('pad');best.scrollIntoView({block:'nearest'})}}}
+if(ok){if(padSel.type==='color'){padSel.value=SWATCH[(SWATCH.indexOf(padSel.value)+1)%SWATCH.length];padSel.dispatchEvent(new Event('input'))}
+else padSel.click()}}
 function pollPad(dt){const g=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.connected);
 const dz=v=>Math.abs(v||0)<.12?0:(v-Math.sign(v)*.12)/.88;
+if(window.paused){padMenu(g,dt);return}
 PAD.lx=g?dz(g.axes[0]):0;PAD.ly=g?dz(g.axes[1]):0;PAD.rx=g?dz(g.axes[2]):0;PAD.ry=g?dz(g.axes[3]):0;
 PAD.gas=g&&g.buttons[7]?g.buttons[7].value:0;PAD.brake=g&&g.buttons[6]?g.buttons[6].value:0;
 for(const i in PADKEYS){const on=!!(g&&g.buttons[i]&&g.buttons[i].pressed);if(on!==!!PAD.held[i]){PAD.held[i]=on;dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code:PADKEYS[i]==='Start'?(window.loading?'Enter':'Escape'):PADKEYS[i]}))}}
